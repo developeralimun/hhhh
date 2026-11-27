@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
+<title>Dollar Expense & Profit Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Poppins:wght@500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+:root{--ink:#1e1b4b;--mut:#6b6a8a;--line:#e6e4f5;--usd:#6366f1;--cost:#0ea5e9;--sale:#f59e0b;--profit:#10b981;--rose:#f43f5e;--grad:linear-gradient(135deg,#6366f1,#a855f7 55%,#ec4899)}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth}
+body{font-family:'Hind Siliguri','Poppins',system-ui,sans-serif;color:var(--ink);min-height:100vh;background:radial-gradient(900px 500px at 5% -5%,#e0e7ff,transparent),radial-gradient(800px 500px at 100% 0,#fce7f3,transparent),radial-gradient(700px 500px at 50% 100%,#d1fae5,transparent),#f8f7ff;background-attachment:fixed}
+h1,h2,.v,b{font-family:'Poppins','Hind Siliguri',sans-serif}
+header{position:sticky;top:0;z-index:30;background:rgba(255,255,255,.8);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.bar{max-width:1120px;margin:auto;padding:0 16px;height:60px;display:flex;align-items:center;gap:14px}
+.logo{display:flex;align-items:center;gap:8px;font:700 15px Poppins;white-space:nowrap}
+.logo span{width:32px;height:32px;border-radius:10px;background:var(--grad);display:grid;place-items:center;color:#fff}
+nav{flex:1;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+nav a{padding:6px 12px;border-radius:99px;font-size:13px;font-weight:500;color:var(--mut);text-decoration:none;white-space:nowrap}
+nav a:hover{background:#eef0ff;color:var(--usd)}
+#sync{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:#fff;cursor:pointer;white-space:nowrap}
+#sync i{width:8px;height:8px;border-radius:50%}
+main{max-width:1120px;margin:auto;padding:24px 16px 40px;display:grid;gap:22px}
+section{scroll-margin-top:76px}
+h2{font-size:18px;font-weight:700;margin-bottom:12px}
+.sub{font-size:13px;color:var(--mut);margin:-8px 0 14px}
+.hero{border-radius:24px;padding:26px;color:#fff;background:linear-gradient(135deg,#123b8a 0%,#1769d2 52%,#38bdf8 100%);position:relative;overflow:hidden}
+.hero:after{content:"";position:absolute;right:-60px;top:-60px;width:220px;height:220px;border-radius:50%;background:rgba(255,255,255,.14)}
+.hero h1{font-size:clamp(24px,4vw,34px);font-weight:800}
+.hero p{opacity:.85;margin-top:4px;font-size:14px}
+.rates{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px;position:relative;z-index:1}
+.rates div{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.3);border-radius:16px;padding:12px 14px}
+.rates small{font-size:11px;opacity:.85}.rates b{display:block;font-size:clamp(15px,2.6vw,22px);margin-top:2px}
+.card{background:#fff;border:1px solid var(--line);border-radius:20px;padding:22px;box-shadow:0 8px 30px -14px rgba(99,102,241,.35)}
+.g{display:grid;gap:12px}.g3{grid-template-columns:1fr}.g4{grid-template-columns:repeat(2,1fr)}.g5{grid-template-columns:repeat(2,1fr)}.g6{grid-template-columns:repeat(2,1fr)}
+@media(min-width:640px){.g3{grid-template-columns:repeat(3,1fr)}}
+@media(min-width:760px){.g4{grid-template-columns:repeat(4,1fr)}.g5{grid-template-columns:repeat(5,1fr)}.g6{grid-template-columns:repeat(3,1fr)}}
+@media(min-width:1000px){.g6{grid-template-columns:repeat(6,1fr)}}
+.stat{--c:var(--usd);position:relative;padding:14px;border-radius:16px;border:1px solid color-mix(in srgb,var(--c) 22%,#fff);border-top:4px solid var(--c);background:linear-gradient(160deg,#fff,color-mix(in srgb,var(--c) 9%,#fff))}
+.stat.cost,.stat.days{--c:var(--cost)}.stat.sale{--c:var(--sale)}.stat.profit{--c:var(--profit)}.stat.count{--c:#ec4899}
+.stat p{font-size:12px;color:var(--mut)}.stat b{display:block;margin-top:4px;font-size:20px;color:var(--c);font-variant-numeric:tabular-nums}
+.stat .ic{position:absolute;right:10px;top:10px;font-size:18px;opacity:.9}
+.fgrid{display:grid;gap:12px}
+@media(min-width:800px){.fgrid{grid-template-columns:1fr 1fr}}
+.pks{grid-column:1/-1;display:grid;gap:10px;grid-template-columns:repeat(2,1fr)}
+@media(min-width:640px){.pks{grid-template-columns:repeat(3,1fr)}}
+@media(min-width:1000px){.pks{grid-template-columns:repeat(4,1fr)}}
+.pkh{grid-column:1/-1;font:600 13px 'Hind Siliguri',sans-serif;margin-top:4px}
+.pk{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:14px;border:1.5px solid #a7f3d0;background:#ecfdf5;transition:box-shadow .15s}
+.pk.lo{border-color:#fde68a;background:#fffbeb}
+.pk.on{border-color:var(--usd);box-shadow:0 0 0 3px rgba(99,102,241,.22)}
+.pk b{font-size:16px}
+.pk small{display:block;font-size:11px;color:var(--mut)}
+.pk input.in{width:66px;padding:8px 6px;text-align:center}
+label{display:block;font-size:12px;font-weight:600;color:var(--mut);margin-bottom:5px}
+.in{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;font-size:14px;background:#fff;color:var(--ink)}
+.in:focus{outline:none;border-color:var(--usd);box-shadow:0 0 0 4px rgba(99,102,241,.15)}
+.btn{border:0;border-radius:12px;padding:10px 18px;font:600 14px 'Hind Siliguri',sans-serif;cursor:pointer;color:#fff;background:var(--grad);transition:transform .1s,box-shadow .2s;box-shadow:0 8px 18px -8px rgba(168,85,247,.7)}
+.btn:active{transform:scale(.97)}
+.btn.ghost{background:#fff;color:var(--ink);border:1.5px solid var(--line);box-shadow:none}.btn.ghost:hover{border-color:var(--usd);color:var(--usd)}
+.btn.red{background:linear-gradient(135deg,#f43f5e,#dc2626);box-shadow:none}
+.prev{margin-top:14px;display:grid;grid-template-columns:repeat(2,1fr);gap:10px;padding:12px;border-radius:14px;background:linear-gradient(90deg,#eef2ff,#fdf2f8,#ecfdf5)}
+@media(min-width:640px){.prev{grid-template-columns:repeat(4,1fr)}}
+.prev small{font-size:11px;color:var(--mut)}.prev b{display:block;font-size:15px}
+.head{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;margin-bottom:12px}
+.tabs{display:flex;gap:4px;background:#f1f0ff;padding:4px;border-radius:12px}
+.tabs button{border:0;background:none;padding:6px 14px;border-radius:9px;font:600 12px 'Hind Siliguri';color:var(--mut);cursor:pointer}
+.tabs button.on{background:var(--grad);color:#fff}
+.wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:720px}
+th{text-align:left;font-size:11px;color:var(--mut);font-weight:600;padding:8px 10px;border-bottom:2px solid var(--line)}
+td{padding:11px 10px;font-size:14px;border-bottom:1px solid #f0effa;font-variant-numeric:tabular-nums}
+tbody tr:hover{background:#faf9ff}
+.c-cost{color:var(--cost)}.c-sale{color:#d97706}.c-profit{color:#059669;font-weight:600}.c-usd{color:var(--usd);font-weight:600}
+.tag{display:inline-block;font-size:10px;font-weight:600;padding:1px 7px;border-radius:99px;margin-left:4px;background:#fef3c7;color:#b45309}
+.tag.hi{background:#d1fae5;color:#047857}
+.tag.old{background:#e5e7eb;color:#4b5563}
+.ib{border:0;background:#f1f0ff;width:30px;height:30px;border-radius:9px;cursor:pointer}.ib:hover{background:#e0e7ff}.ib.d:hover{background:#ffe4e6}
+.tot{margin-top:14px;padding-top:14px;border-top:1px dashed var(--line)}
+.empty{text-align:center;padding:36px 0;color:var(--mut)}
+.chart{position:relative;height:290px}
+details{border:1px solid var(--line);border-radius:14px;background:#fff;margin-bottom:8px;overflow:hidden}
+summary{display:flex;justify-content:space-between;gap:10px;padding:13px 16px;cursor:pointer;font-weight:600;list-style:none;align-items:center}
+summary::-webkit-details-marker{display:none}
+summary span:last-child{color:#059669;font-size:14px}
+details[open] summary{background:linear-gradient(90deg,#eef2ff,#fdf2f8)}
+.dd{padding:10px 16px;font-size:13px;color:var(--mut)}.dd div{display:flex;gap:14px;padding:5px 0;border-top:1px solid #f3f2fb;flex-wrap:wrap}.dd div:first-child{border:0}
+.danger{border-color:#fecdd3;background:linear-gradient(135deg,#fff1f2,#fff)}
+dialog{border:0;border-radius:20px;padding:22px;width:min(380px,92vw);box-shadow:0 30px 80px -20px rgba(30,27,75,.5)}
+dialog::backdrop{background:rgba(30,27,75,.45);backdrop-filter:blur(3px)}
+#toast{position:fixed;bottom:18px;right:18px;display:grid;gap:8px;z-index:99}
+#toast div{padding:10px 16px;border-radius:12px;color:#fff;font-size:14px;font-weight:600;background:var(--ink);box-shadow:0 10px 30px -10px #000a;animation:t .25s}
+#toast .err{background:var(--rose)}
+@keyframes t{from{opacity:0;transform:translateY(8px)}}
+foot{display:block;text-align:center;font-size:12px;color:var(--mut)}
+
+#pubg .pk{background:#eff6ff;border-color:#bfdbfe}
+#pubg .pk.lo{background:#eff6ff;border-color:#bfdbfe}
+#pubg .pk input.in{width:76px}
+#pubg[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <div class="logo"><span>$</span>Dollar Tracker</div>
+  <nav><a href="#add">TikTok Coin</a><a href="#low">৩০০ coin-এর নিচে</a><a href="#txns">Transactions</a><a href="#history">History</a><a href="#monthly">Monthly</a><a href="#data">Backup</a></nav>
+  <button class="btn ghost" type="button" onclick="togglePubg()" style="padding:7px 13px;white-space:nowrap">🎮 PUBG</button>
+  <div id="sync" onclick="pull(true)" title="Sync status"></div>
+</div></header>
+
+<main>
+<section>
+  <div class="hero">
+    <h1>Dollar Expense & Profit Tracker</h1>
+    <p>প্রতিটি প্যাকেজ কত সেল হলো এখানে যোগ করুন — ডলার, সেল ভ্যালু ও লাভ হিসাব হবে নিজে থেকেই, আর ডাটা সব device-এ real-time দেখা যাবে (Firebase)।</p>
+    <div class="rates">
+      <div><small>Purchase rate</small><b>$1 = ৳130</b></div>
+      <div><small>Selling rate (প্যাকেজ অনুযায়ী)</small><b>৳160 – ৳192</b></div>
+      <div><small>Profit per $ (প্যাকেজ অনুযায়ী)</small><b>৳30 – ৳62</b></div>
+    </div>
+    <p style="margin-top:12px;font-size:12px;position:relative;z-index:1">১৬ অক্টোবর ২০২৬-এর আগের সব এন্ট্রি $1 = ৳182 রেটে লক করা আছে।</p>
+  </div>
+</section>
+
+<section><h2>Overall performance</h2><div class="g g6" data-cards="life" data-keys="usd,cost,sale,profit,count,days"></div></section>
+<section><h2>Today's summary</h2><div class="g g4" data-cards="today" data-keys="usd,cost,sale,profit"></div></section>
+
+<section id="low"><div class="card">
+  <h2>৩০০ coin-এর নিচে বিক্রি</h2>
+  <p class="sub">৩০০ coin-এর কম প্যাকেজগুলো কয়টি সেল হয়েছে এবং মোট কত ডলার।</p>
+  <div class="g g3" id="lowbox"></div>
+</div></section>
+
+
+<section id="pubg" hidden>
+  <div class="card">
+    <div class="head">
+      <div><h2 style="margin:0">🎮 PUBG Package Profit</h2><p class="sub" style="margin:4px 0 0">PUBG প্যাকেজের ক্রয়মূল্য ও বিক্রয়মূল্য আলাদাভাবে হিসাব করুন। TikTok Coin-এর আগের হিসাব অপরিবর্তিত থাকবে।</p></div>
+      <button class="btn ghost" type="button" onclick="togglePubg()">✕ বন্ধ করুন</button>
+    </div>
+    <div class="g g4" id="pubg-stats">
+      <div class="stat cost"><p>মোট ক্রয়মূল্য</p><b id="pubg-cost">৳0</b></div>
+      <div class="stat sale"><p>মোট বিক্রয়</p><b id="pubg-sale">৳0</b></div>
+      <div class="stat profit"><p>মোট লাভ</p><b id="pubg-profit">৳0</b></div>
+      <div class="stat count"><p>মোট প্যাকেজ সেল</p><b id="pubg-count">0</b></div>
+    </div>
+    <div style="margin-top:20px">
+      <h3 style="margin-bottom:8px">প্যাকেজ সেল যোগ করুন</h3>
+      <div class="fgrid">
+        <div><label>তারিখ</label><input class="in" type="date" id="pubg-date"></div>
+        <div><label>নোট (ঐচ্ছিক)</label><input class="in" id="pubg-note" placeholder="যেমন: Customer order"></div>
+        <div class="pks" id="pubg-pks"></div>
+        <button class="btn" type="button" id="pubg-submit" style="grid-column:1/-1">+ PUBG সেল যোগ করুন</button>
+      </div>
+      <div class="prev">
+        <div><small>মোট ক্রয়মূল্য</small><b class="c-cost" id="pubg-preview-cost">৳0</b></div>
+        <div><small>মোট বিক্রয়</small><b class="c-sale" id="pubg-preview-sale">৳0</b></div>
+        <div><small>মোট লাভ</small><b class="c-profit" id="pubg-preview-profit">৳0</b></div>
+        <div><small>মোট পরিমাণ</small><b id="pubg-preview-qty">0</b></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:18px;background:#faf9ff">
+      <h3 style="margin-bottom:10px">⚙️ PUBG Custom Package যোগ করুন</h3>
+      <p class="sub">নিজের মতো প্যাকেজের নাম, কেনা দাম ও বিক্রির দাম লিখে যোগ করুন।</p>
+      <div class="fgrid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px">
+        <div><label>প্যাকেজের নাম</label><input class="in" id="pubg-c-name" placeholder="যেমন: 500 UC"></div>
+        <div><label>কেনা দাম (৳)</label><input class="in" id="pubg-c-cost" type="number" min="0" step="0.01"></div>
+        <div><label>বিক্রির দাম (৳)</label><input class="in" id="pubg-c-sale" type="number" min="0" step="0.01"></div>
+        <div style="display:flex;align-items:end"><button class="btn" type="button" id="pubg-c-add" style="width:100%">+ Package যোগ</button></div>
+      </div>
+      <div id="pubg-custom-list" style="display:grid;gap:6px;margin-top:12px"></div>
+    </div>
+    <div style="margin-top:20px">
+      <div class="head"><h3 style="margin:0">PUBG সেল হিস্ট্রি</h3><button class="btn ghost" type="button" onclick="exportPubg()">⬇️ PUBG CSV</button></div>
+      <div class="wrap"><table style="min-width:680px"><thead><tr><th>তারিখ</th><th>প্যাকেজ</th><th>পরিমাণ</th><th>ক্রয়মূল্য</th><th>বিক্রয়</th><th>লাভ</th><th>নোট</th><th>Action</th></tr></thead><tbody id="pubg-history"></tbody></table></div>
+      <div id="pubg-empty" class="empty" hidden>এখনো কোনো PUBG সেল যোগ করা হয়নি।</div>
+    </div>
+  </div>
+</section>
+<section id="add"><div class="card">
+  <h2>Add sell entry</h2><p class="sub">যে প্যাকেজ যতটা সেল হয়েছে তার ঘরে সংখ্যা লিখুন (যেমন 100 coin-এ ৩, 500 coin-এ ২)। সব লিখে একবারে "Add entry" চাপুন — মোট ডলার, সেল ও প্রোফিট নিজে থেকেই হিসাব হবে।</p>
+  <form id="f" class="fgrid">
+    <div><label>Date</label><input class="in" type="date" id="d" required></div>
+    <div><label>Note (optional)</label><input class="in" type="text" id="n" placeholder="e.g. TikTok order"></div>
+    <div class="pks" id="pks"></div>
+    <button class="btn" type="submit" style="grid-column:1/-1">+ Add entry</button>
+  </form>
+  <div class="card" style="margin-top:16px;background:var(--soft);border:1px solid var(--line)">
+    <h3 style="margin:0 0 8px">⚙️ Custom coin package যোগ করুন</h3>
+    <p class="sub">লিস্টে নতুন প্যাকেজ না থাকলে Coin, Dollar cost এবং বিক্রির দাম লিখে যোগ করুন। Custom package Firebase-এ সেভ ও সব ডিভাইসে sync হবে।</p>
+    <div class="fgrid" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px">
+      <div><label>Coin সংখ্যা</label><input class="in" id="cp-c" type="number" min="1" step="1" placeholder="যেমন 250"></div>
+      <div><label>Dollar cost ($)</label><input class="in" id="cp-d" type="number" min="0.001" step="0.001" placeholder="যেমন 2.98"></div>
+      <div><label>বিক্রির দাম (৳)</label><input class="in" id="cp-p" type="number" min="0" step="1" placeholder="যেমন 500"></div>
+      <div style="display:flex;align-items:end"><button class="btn" id="cp-add" type="button" style="width:100%">+ Package যোগ</button></div>
+    </div>
+    <div id="cp-list" style="display:grid;gap:6px;margin-top:12px"></div>
+  </div>
+  <div class="prev">
+    <div><small>Total dollar</small><b class="c-usd" id="pd">$0.00</b></div>
+    <div><small>Cost</small><b class="c-cost" id="pc">৳0</b></div>
+    <div><small>Sale value</small><b class="c-sale" id="ps">৳0</b></div>
+    <div><small>Profit</small><b class="c-profit" id="pp">৳0</b></div>
+  </div>
+  <p id="pr" class="sub" style="margin:10px 0 0"></p>
+</div></section>
+
+<section id="txns"><div class="card">
+  <div class="head">
+    <h2 id="th" style="margin:0">Today's transactions</h2>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <input class="in" id="q" placeholder="🔍 Search date, amount or note" style="width:230px;padding:7px 12px">
+      <div class="tabs" id="tabs"><button data-f="today" class="on">Today</button><button data-f="month">This month</button><button data-f="all">All</button></div>
+    </div>
+  </div>
+  <div class="wrap"><table><thead><tr id="thr"></tr></thead><tbody id="tb"></tbody></table></div>
+  <div id="te" class="empty" hidden>কোনো এন্ট্রি নেই</div>
+  <div class="tot g g4" data-cards="txn" data-keys="usd,cost,sale,profit"></div>
+</div></section>
+
+<section><div class="card"><h2>Daily cost & profit</h2><p class="sub">Last 14 active days.</p><div class="chart"><canvas id="dc"></canvas></div></div></section>
+
+<section id="history"><h2>Daily history</h2><div id="dh"></div></section>
+
+<section id="monthly"><div class="card">
+  <div class="head"><h2 style="margin:0">Monthly summary</h2><select class="in" id="ms" style="width:auto"></select></div>
+  <div class="g g5" data-cards="month" data-keys="usd,cost,sale,profit,count"></div>
+  <div class="wrap" style="margin-top:18px"><table style="min-width:520px"><thead><tr><th>Month</th><th>Total USD</th><th>Cost</th><th>Sale</th><th>Profit</th><th>Entries</th></tr></thead><tbody id="mh"></tbody></table></div>
+  <div class="chart" style="height:250px;margin-top:18px"><canvas id="mc"></canvas></div>
+</div></section>
+
+<section id="data"><div class="card">
+  <h2>Data & backup</h2><p class="sub">ডাটা Firebase-এ অটো সেভ হয় ও সব device-এ নিজে থেকে আপডেট হয়। চাইলে CSV/JSON নামিয়ে রাখতে পারেন।</p>
+  <div style="display:flex;flex-wrap:wrap;gap:10px">
+    <button class="btn" onclick="pull(true)">🔄 Sync status</button>
+    <button class="btn ghost" onclick="exportCSV()">📄 Export CSV</button>
+    <button class="btn ghost" onclick="backup()">⬇️ Backup (JSON)</button>
+    <label class="btn ghost" style="margin:0;cursor:pointer">⬆️ Import<input id="imp" type="file" accept="application/json" hidden></label>
+  </div>
+</div></section>
+
+<section><div class="card danger">
+  <h2 style="color:#be123c">Danger zone</h2><p class="sub">সব ট্রান্সাকশন (Firebase সহ) মুছে যাবে। আর ফেরানো যাবে না।</p>
+  <button class="btn red" onclick="wipe()">🗑 Delete all data</button>
+</div></section>
+<foot>Browser data clear করলেও ডাটা Firebase থেকে ফিরে আসবে।</foot>
+</main>
+
+<dialog id="ed"><h2>Edit transaction</h2>
+  <form id="ef" style="display:grid;gap:12px">
+    <div><label>Date</label><input class="in" type="date" id="ed-d" required></div>
+    <div id="ed-pk" style="display:grid;gap:12px">
+      <div><label>Coin প্যাকেজ</label><select class="in" id="ed-p"></select></div>
+      <div><label>কয়টা সেল</label><input class="in" type="number" id="ed-q" step="1" min="1"></div>
+    </div>
+    <div id="ed-lg" style="display:grid;gap:12px">
+      <div><label>ধরন</label><select class="in" id="ed-k"><option value="low">৩০০ coin-এর নিচে (৳168)</option><option value="high">৩০০ coin বা বেশি (৳186)</option></select></div>
+      <div><label>Dollar amount</label><input class="in" type="number" id="ed-a" step="0.01" min="0.01"></div>
+    </div>
+    <div><label>Note</label><input class="in" id="ed-n"></div>
+    <div style="display:flex;gap:8px"><button type="button" class="btn ghost" style="flex:1" onclick="ed.close()">Cancel</button><button class="btn" style="flex:1">Save changes</button></div>
+  </form>
+</dialog>
+<div id="toast"></div>
+
+<script>
+/* ====== FIREBASE ====== */
+firebase.initializeApp({
+  apiKey: "AIzaSyDsMITVjpe30rF-rhz4s2QRSO3xTduV2jU",
+  authDomain: "alimixtoup.firebaseapp.com",
+  projectId: "alimixtoup",
+  storageBucket: "alimixtoup.firebasestorage.app",
+  messagingSenderId: "928619797203",
+  appId: "1:928619797203:web:06a007b467a84dc1e65226"
+});
+const db=firebase.firestore();
+db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
+const COL=db.collection('transactions');
+const PKGCOL=db.collection('custom_packages');
+
+/* ====== RATES ====== */
+const BUY=130;
+const LIMIT=300;
+const OLD_RATE=182;
+const NEW_FROM='2026-10-16';
+const RATE_LOW=168,RATE_HIGH=186,LEGACY_USD=3.3;
+
+/* ====== DEFAULT PACKAGE LIST: [coin, dollar cost, selling price ৳] ====== */
+const DEFAULT_PKG=[
+  [70,0.84,160],[85,1.02,180],[100,1.20,210],[140,1.67,280],[150,1.79,300],
+  [180,2.15,360],[300,3.57,590],[350,4.17,690],[420,5.00,830],[500,5.95,970],
+  [620,7.78,1200],[700,8.83,1350],[1050,12.50,2000],[1400,16.66,2700],
+  [2100,24.99,3999],[2800,33.32,5400],[3500,41.66,6800]
+].map(([c,d,p])=>({c,d,p,custom:false}));
+
+const LS='dtp_transactions_v1';
+const $=id=>document.getElementById(id),qa=s=>document.querySelectorAll(s);
+const rd=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const CUSTOM_LS='dtp_custom_packages_v1';
+let customPKG=rd(CUSTOM_LS,[]).filter(p=>p&&Number(p.c)>0&&Number(p.d)>0&&Number(p.p)>=0).map(p=>({...p,c:+p.c,d:+p.d,p:+p.p,custom:true}));
+let PKG=[...DEFAULT_PKG,...customPKG].sort((a,b)=>a.c-b.c);
+let tx=rd(LS,[]),qf='today',q='',selM=null,editId=null,editPkg=false,dChart,mChart;
+if(!Array.isArray(tx))tx=[];
+const localInit=tx.slice();
+const store=()=>{try{localStorage.setItem(LS,JSON.stringify(tx))}catch{}};
+
+/* ---------- helpers ---------- */
+const uid=()=>'txn_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8);
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const isOld=t=>t.date<NEW_FROM;
+const isPk=t=>t.price>0;
+const isLow=t=>isPk(t)?t.coins<LIMIT:(!isOld(t)&&(t.kind?t.kind==='low':(t.coins>0?t.coins<LIMIT:t.dollars<LEGACY_USD)));
+const rateOf=t=>isPk(t)?(t.price*(t.qty||1))/t.dollars:isOld(t)?OLD_RATE:isLow(t)?RATE_LOW:RATE_HIGH;
+const calc=t=>{
+  if(isPk(t)){const s=t.price*(t.qty||1);return{cost:t.dollars*BUY,sale:s,profit:s-t.dollars*BUY}}
+  const r=rateOf(t);return{cost:t.dollars*BUY,sale:t.dollars*r,profit:t.dollars*(r-BUY)};
+};
+const typ=t=>isPk(t)?`${t.coins} coin × ${t.qty}`:t.kind==='low'?'৩০০-এর নিচে':t.kind==='high'?'৩০০+':(t.coins>0?t.coins+' coin':'—');
+const fU=n=>'$'+(Math.round(n*100)/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const fB=n=>'৳'+(Math.round(n*100)/100).toLocaleString('en-US',{maximumFractionDigits:2});
+const fd=i=>new Date(i+'T00:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+const ml=m=>new Date(+m.slice(0,4),+m.slice(5)-1,1).toLocaleDateString('en-US',{month:'long',year:'numeric'});
+const ft=t=>new Date(t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+function sum(l){return l.reduce((a,t)=>{const c=calc(t);a.usd+=t.dollars;a.cost+=c.cost;a.sale+=c.sale;a.profit+=c.profit;a.count++;if(isLow(t)){a.lowCount+=(t.qty>0?t.qty:1);a.lowUsd+=t.dollars}return a},{usd:0,cost:0,sale:0,profit:0,count:0,lowCount:0,lowUsd:0})}
+function group(l,k){const m={};l.forEach(t=>{(m[k(t)]??=[]).push(t)});return Object.entries(m).map(([key,list])=>({key,list,...sum(list)})).sort((a,b)=>b.key.localeCompare(a.key))}
+function toast(m,err){const e=document.createElement('div');e.textContent=m;if(err)e.className='err';$('toast').append(e);setTimeout(()=>e.remove(),2600)}
+
+/* package/type Note field-e "[p:100:3:210] note" hishebe save hoy */
+const enc=t=>({...t,note:(isPk(t)?`[p:${t.coins}:${t.qty}:${t.price}] `:t.kind?`[k:${t.kind==='low'?'L':'H'}:${t.qty>0?t.qty:1}] `:(t.coins>0?`[c:${t.coins}] `:''))+(t.note||'')});
+const dec=t=>{
+  const raw=String(t.note??'');let m,kind,qty,coins=null,price,note=raw;
+  if(m=/^\[p:(\d+):(\d+):([\d.]+)\]\s?/.exec(raw)){coins=+m[1];qty=+m[2];price=+m[3];note=raw.slice(m[0].length)}
+  else if(m=/^\[k:([LH]):(\d+)\]\s?/.exec(raw)){kind=m[1]==='L'?'low':'high';qty=+m[2];note=raw.slice(m[0].length)}
+  else if(m=/^\[c:(\d+)\]\s?/.exec(raw)){coins=+m[1];kind=coins<LIMIT?'low':'high';qty=1;note=raw.slice(m[0].length)}
+  return{...t,dollars:+t.dollars,createdAt:+t.createdAt||Date.now(),kind,qty,coins,price,note};
+};
+
+/* ---------- Firebase sync ---------- */
+function status(s){
+  const m={ok:['#10b981','Synced ✓'],busy:['#6366f1','Syncing…'],off:['#f59e0b','Offline']}[s];
+  $('sync').innerHTML=`<i style="background:${m[0]}"></i>${m[1]}`;
+}
+const toDoc=t=>JSON.parse(JSON.stringify(enc(t)));
+const fail=()=>toast('Save failed — Firestore rules / Internet check korun',1);
+async function wipeAll(){
+  const s=await COL.get();
+  for(let i=0;i<s.docs.length;i+=400){
+    const b=db.batch();s.docs.slice(i,i+400).forEach(d=>b.delete(d.ref));await b.commit();
+  }
+}
+function queue(op){
+  if(op.op==='upsert')COL.doc(op.t.id).set(toDoc(op.t)).catch(fail);
+  else if(op.op==='delete')COL.doc(op.id).delete().catch(fail);
+  else if(op.op==='clear')wipeAll().catch(fail);
+}
+function pull(manual){if(manual)toast('Firebase-e auto sync hoy ✓')}
+let first=true;
+status('busy');
+COL.onSnapshot(snap=>{
+  if(first){
+    first=false;
+    if(snap.empty&&localInit.length&&!localStorage.getItem('dtp_fb_migrated')){
+      localStorage.setItem('dtp_fb_migrated','1');
+      localInit.forEach(t=>queue({op:'upsert',t}));
+      return;
+    }
+  }
+  tx=snap.docs.map(d=>dec({id:d.id,...d.data()}));
+  store();render();
+  status(snap.metadata.hasPendingWrites?'busy':snap.metadata.fromCache?'off':'ok');
+},()=>status('off'));
+addEventListener('online',()=>status('busy'));
+addEventListener('offline',()=>status('off'));
+
+/* ---------- CRUD ---------- */
+function change(op,fn){fn();queue(op);render()}
+function addPkg(date,x,note,i){const t={id:uid(),date,dollars:Math.round(x.q*x.d*1e4)/1e4,coins:x.c,qty:x.q,price:x.p,note,createdAt:Date.now()+i};change({op:'upsert',t},()=>tx.push(t))}
+function delTx(id){change({op:'delete',id},()=>{tx=tx.filter(t=>t.id!==id)})}
+function editTx(id,c){const t=tx.find(x=>x.id===id);if(t)change({op:'upsert',t},()=>Object.assign(t,c))}
+
+/* ---------- render ---------- */
+const LB={usd:'Total USD',cost:'Cost',sale:'Sale value',profit:'Profit',count:'Entries',days:'Days active'};
+const IC={usd:'💵',cost:'🧾',sale:'🏷️',profit:'📈',count:'🔢',days:'📅'};
+qa('[data-cards]').forEach(el=>el.innerHTML=el.dataset.keys.split(',').map(k=>`<div class="stat ${k}"><span class="ic">${IC[k]}</span><p>${LB[k]}</p><b data-s="${el.dataset.cards}.${k}">–</b></div>`).join(''));
+function fill(p,t){qa(`[data-s^="${p}."]`).forEach(e=>{const k=e.dataset.s.split('.')[1];e.textContent=k==='usd'?fU(t.usd):(k==='count'||k==='days')?t[k]:fB(t[k])})}
+const lowCard=(label,l)=>{const s=sum(l);return`<div class="stat count"><span class="ic">🪙</span><p>${label}</p><b>${s.lowCount} টি সেল</b><p style="margin-top:8px">মোট ডলার: <b style="display:inline;font-size:16px;color:var(--usd)">${fU(s.lowUsd)}</b></p></div>`};
+function filtered(){
+  let l=tx.slice();
+  if(qf==='today')l=l.filter(t=>t.date===today());
+  else if(qf==='month')l=l.filter(t=>t.date.startsWith(today().slice(0,7)));
+  if(q.trim()){const s=q.trim().toLowerCase();l=l.filter(t=>t.date.includes(s)||(t.note||'').toLowerCase().includes(s)||String(t.dollars).includes(s)||String(t.coins||'').includes(s))}
+  return l.sort((a,b)=>a.date!==b.date?(qf==='today'?a.date.localeCompare(b.date):b.date.localeCompare(a.date)):a.createdAt-b.createdAt);
+}
+const tagOf=t=>`<span class="tag ${isPk(t)?(isLow(t)?'':'hi'):isOld(t)?'old':isLow(t)?'':'hi'}">৳${+rateOf(t).toFixed(2)}</span>`;
+function render(){
+  const td=tx.filter(t=>t.date===today()),mo=tx.filter(t=>t.date.startsWith(today().slice(0,7)));
+  fill('today',sum(td));
+  fill('life',{...sum(tx),days:new Set(tx.map(t=>t.date)).size});
+  $('lowbox').innerHTML=lowCard('আজ',td)+lowCard('এই মাস',mo)+lowCard('সর্বমোট',tx);
+  const l=filtered(),showD=qf!=='today';
+  $('th').textContent={today:"Today's transactions",month:"This month's transactions",all:'All transactions'}[qf];
+  $('thr').innerHTML=(showD?'<th>Date</th>':'')+'<th>Time</th><th>Package</th><th>Dollar</th><th>Cost</th><th>Sale value</th><th>Profit</th><th>Note</th><th style="text-align:right">Actions</th>';
+  $('tb').innerHTML=l.map(t=>{const c=calc(t);return`<tr>${showD?`<td>${fd(t.date)}</td>`:''}<td>${ft(t.createdAt)}</td><td>${typ(t)}${tagOf(t)}</td><td class="c-usd">${fU(t.dollars)}</td><td class="c-cost">${fB(c.cost)}</td><td class="c-sale">${fB(c.sale)}</td><td class="c-profit">${fB(c.profit)}</td><td style="max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(t.note||'')}">${esc(t.note||'—')}</td><td style="text-align:right;white-space:nowrap"><button class="ib" onclick="openEdit('${t.id}')">✏️</button> <button class="ib d" onclick="if(confirm('এই এন্ট্রি মুছবেন?')){delTx('${t.id}');toast('Deleted')}">🗑</button></td></tr>`}).join('');
+  $('te').hidden=l.length>0;fill('txn',sum(l));
+  const dg=group(tx,t=>t.date).reverse().slice(-14);
+  const lbl=dg.map(g=>fd(g.key));
+  const ds=(n,k,c)=>({label:n,data:dg.map(g=>Math.round(g[k])),borderColor:c,backgroundColor:c+'22',fill:true,tension:.4,borderWidth:3,pointRadius:4,pointBackgroundColor:'#fff',pointBorderColor:c,pointBorderWidth:2});
+  dChart&&dChart.destroy();
+  dChart=new Chart($('dc'),{type:'line',data:{labels:lbl,datasets:[ds('Cost (৳)','cost','#0ea5e9'),ds('Sale (৳)','sale','#f59e0b'),ds('Profit (৳)','profit','#10b981')]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{position:'bottom',labels:{usePointStyle:true}}},scales:{x:{grid:{display:false}},y:{grid:{color:'#efeefb'},ticks:{callback:v=>'৳'+Number(v).toLocaleString()}}}}});
+  $('dh').innerHTML=group(tx,t=>t.date).map(g=>`<details><summary><span>${fd(g.key)} <small style="color:var(--mut);font-weight:400">· ${g.count} entr${g.count===1?'y':'ies'} · ${fU(g.usd)}</small></span><span>${fB(g.profit)}</span></summary><div class="dd">${g.list.sort((a,b)=>a.createdAt-b.createdAt).map(t=>`<div><span>${ft(t.createdAt)}</span><span>${typ(t)}</span><b class="c-usd">${fU(t.dollars)}</b><span class="c-cost">${fB(calc(t).cost)}</span><span class="c-profit">${fB(calc(t).profit)}</span><span>${esc(t.note||'—')}</span></div>`).join('')}</div></details>`).join('')||'<div class="card empty">এখনো কোনো হিস্ট্রি নেই — উপরে প্রথম এন্ট্রি যোগ করুন।</div>';
+  const mg=group(tx,t=>t.date.slice(0,7)),ms=mg.map(g=>g.key),fb=today().slice(0,7);
+  if(!selM||!ms.includes(selM))selM=ms[0]||fb;
+  $('ms').innerHTML=(ms.length?ms:[fb]).map(m=>`<option value="${m}" ${m===selM?'selected':''}>${ml(m)}</option>`).join('');
+  fill('month',sum(tx.filter(t=>t.date.startsWith(selM))));
+  $('mh').innerHTML=mg.map(g=>`<tr style="cursor:pointer" onclick="selM='${g.key}';render();$('ms').scrollIntoView({block:'center'})"><td><b style="font-weight:600">${ml(g.key)}</b></td><td class="c-usd">${fU(g.usd)}</td><td class="c-cost">${fB(g.cost)}</td><td class="c-sale">${fB(g.sale)}</td><td class="c-profit">${fB(g.profit)}</td><td>${g.count}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">No months yet.</td></tr>';
+  const mm=mg.slice().reverse(),pal=['#6366f1','#a855f7','#ec4899','#f59e0b','#10b981','#0ea5e9'];
+  mChart&&mChart.destroy();
+  mChart=new Chart($('mc'),{type:'bar',data:{labels:mm.map(g=>ml(g.key).replace(/ (\d\d)(\d\d)$/,' \'$2')),datasets:[{label:'Profit (৳)',data:mm.map(g=>Math.round(g.profit)),backgroundColor:mm.map((_,i)=>pal[i%pal.length]),borderRadius:10,maxBarThickness:52}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false}},y:{grid:{color:'#efeefb'},ticks:{callback:v=>'৳'+Number(v).toLocaleString()}}}}});
+}
+
+/* ---------- package boxes + custom package manager ---------- */
+function saveCustomPackages(){
+  try{localStorage.setItem(CUSTOM_LS,JSON.stringify(customPKG))}catch{}
+  PKG=[...DEFAULT_PKG,...customPKG].sort((a,b)=>a.c-b.c);
+  drawPackages();
+  // Firebase is the shared source of truth for custom packages.
+  customPKG.forEach(p=>PKGCOL.doc(String(p.c)).set({c:+p.c,d:+p.d,p:+p.p,custom:true,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true}).catch(()=>toast('Custom package Firebase-এ save হয়নি — Firestore rules check করুন',1)));
+}
+let packageFirstSnapshot=true;
+PKGCOL.onSnapshot(snap=>{
+  if(packageFirstSnapshot){
+    packageFirstSnapshot=false;
+    // Migrate old browser-only custom packages if Firebase collection is still empty.
+    if(snap.empty && customPKG.length && !localStorage.getItem('dtp_custom_fb_migrated')){
+      customPKG.forEach(p=>PKGCOL.doc(String(p.c)).set({c:+p.c,d:+p.d,p:+p.p,custom:true,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true}).catch(()=>toast('পুরোনো custom package Firebase-এ migrate হয়নি',1)));
+      localStorage.setItem('dtp_custom_fb_migrated','1');
+      return;
+    }
+  }
+  customPKG=snap.docs.map(doc=>{const p=doc.data();return{c:+p.c,d:+p.d,p:+p.p,custom:true}}).filter(p=>Number.isInteger(p.c)&&p.c>0&&p.d>0&&p.p>=0);
+  try{localStorage.setItem(CUSTOM_LS,JSON.stringify(customPKG))}catch{}
+  PKG=[...DEFAULT_PKG,...customPKG].sort((a,b)=>a.c-b.c);
+  drawPackages();
+},err=>{console.error('Custom package Firebase sync failed',err);status('off');toast('Custom package sync হয়নি — Firebase/Firestore rules check করুন',1)});
+function drawCustomPackageList(){
+  const el=$('cp-list');
+  if(!customPKG.length){el.innerHTML='<small style="color:var(--mut)">এখনো custom package যোগ করা হয়নি।</small>';return}
+  el.innerHTML=customPKG.slice().sort((a,b)=>a.c-b.c).map(p=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card)"><span><b>${p.c} coin</b> · $${p.d} · ৳${p.p}</span><button class="ib d" type="button" title="Remove package" onclick="removeCustomPackage(${p.c})">🗑</button></div>`).join('');
+}
+function drawPackages(){
+  const pkCard=p=>`<div class="pk ${p.c<LIMIT?'lo':''}"><span><b>${p.c}</b> coin<small>৳${p.p} · $${(+p.d).toFixed(3)}${p.custom?' · custom':''}</small></span><input class="in" type="number" min="0" step="1" placeholder="0" data-c="${p.c}"></div>`;
+  $('pks').innerHTML='<h3 class="pkh">🪙 ৩০০ coin-এর নিচে</h3>'+PKG.filter(p=>p.c<LIMIT).map(pkCard).join('')+'<h3 class="pkh">💎 ৩০০ coin বা বেশি</h3>'+PKG.filter(p=>p.c>=LIMIT).map(pkCard).join('');
+  $('ed-p').innerHTML=PKG.map(p=>`<option value="${p.c}">${p.c} coin · ৳${p.p}</option>`).join('');
+  drawCustomPackageList();
+  preview();
+}
+function removeCustomPackage(c){
+  if(!confirm(`${c} coin custom package লিস্ট থেকে সরাবেন? পুরোনো transaction মুছবে না।`))return;
+  customPKG=customPKG.filter(p=>p.c!==c);
+  PKGCOL.doc(String(c)).delete().catch(()=>toast('Firebase থেকে package delete হয়নি — Firestore rules check করুন',1));
+  saveCustomPackages();toast('Custom package removed');
+}
+$('cp-add').addEventListener('click',()=>{
+  const c=Math.floor(+$('cp-c').value),d=+$('cp-d').value,p=+$('cp-p').value;
+  if(!(c>0&&d>0&&p>=0&&Number.isFinite(c)&&Number.isFinite(d)&&Number.isFinite(p)))return toast('Coin, Dollar cost ও বিক্রির দাম সঠিকভাবে দিন',1);
+  if(PKG.some(x=>x.c===c))return toast(`${c} coin প্যাকেজ লিস্টে আগেই আছে`,1);
+  customPKG.push({c,d,p,custom:true});saveCustomPackages();
+  $('cp-c').value='';$('cp-d').value='';$('cp-p').value='';toast(`${c} coin package যোগ হয়েছে`);
+});
+function selected(){
+  const out=[];
+  qa('#pks input').forEach(i=>{const n=parseInt(i.value)||0;if(n>0){const p=PKG.find(x=>x.c===+i.dataset.c);if(p)out.push({...p,q:n})}});
+  return out;
+}
+drawPackages();
+/* ---------- events ---------- */
+function preview(){
+  const s=selected();let n=0,dol=0,sale=0;
+  s.forEach(x=>{n+=x.q;dol+=x.q*x.d;sale+=x.q*x.p});
+  const cost=dol*BUY;
+  $('pd').textContent=fU(dol);$('pc').textContent=fB(cost);$('ps').textContent=fB(sale);$('pp').textContent=fB(sale-cost);
+  $('pr').textContent=n?`মোট ${n} টি সেল · ${s.length} ধরনের প্যাকেজ`:'প্যাকেজের ঘরে কয়টা সেল হয়েছে লিখুন';
+  qa('#pks .pk').forEach(el=>el.classList.toggle('on',(parseInt(el.querySelector('input').value)||0)>0));
+}
+$('pks').addEventListener('input',preview);
+$('f').addEventListener('submit',e=>{
+  e.preventDefault();
+  const s=selected();
+  if(!s.length)return toast('অন্তত একটি প্যাকেজের সেল সংখ্যা দিন',1);
+  const dt=$('d').value||today(),note=$('n').value.trim();
+  s.forEach((x,i)=>addPkg(dt,x,note,i));
+  const n=s.reduce((a,x)=>a+x.q,0);
+  qa('#pks input').forEach(i=>i.value='');$('n').value='';$('d').value=today();preview();
+  toast(`${n} টি সেল যোগ হয়েছে`);
+});
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;qf=b.dataset.f;qa('#tabs button').forEach(x=>x.classList.toggle('on',x===b));render()});
+$('q').addEventListener('input',e=>{q=e.target.value;render()});
+$('ms').addEventListener('change',e=>{selM=e.target.value;render()});
+const ed=$('ed');
+function openEdit(id){
+  const t=tx.find(x=>x.id===id);if(!t)return;
+  editId=id;editPkg=isPk(t);
+  $('ed-d').value=t.date;$('ed-n').value=t.note||'';
+  $('ed-pk').style.display=editPkg?'grid':'none';
+  $('ed-lg').style.display=editPkg?'none':'grid';
+  if(editPkg){$('ed-p').value=t.coins;$('ed-q').value=t.qty}
+  else{$('ed-k').value=t.kind||(t.coins>0?(t.coins<LIMIT?'low':'high'):(t.dollars<LEGACY_USD?'low':'high'));$('ed-a').value=t.dollars}
+  ed.showModal();
+}
+$('ef').addEventListener('submit',e=>{
+  e.preventDefault();
+  const date=$('ed-d').value,note=$('ed-n').value.trim();
+  if(editPkg){
+    const c=+$('ed-p').value,n=parseInt($('ed-q').value),p=PKG.find(x=>x.c===c),cur=tx.find(x=>x.id===editId);
+    if(!p||!(n>0))return toast('সেল সংখ্যা ঠিকভাবে দিন',1);
+    const price=cur&&cur.coins===c&&cur.price>0?cur.price:p.p;
+    editTx(editId,{date,coins:c,qty:n,price,dollars:Math.round(n*p.d*1e4)/1e4,note});
+  }else{
+    const a=parseFloat($('ed-a').value);
+    if(!(a>0))return toast('Valid dollar amount din',1);
+    editTx(editId,{date,dollars:a,kind:$('ed-k').value,qty:1,coins:null,note});
+  }
+  ed.close();toast('Entry updated');
+});
+
+/* ---------- export / backup / import / wipe ---------- */
+function dl(c,n,m){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([c],{type:m}));a.download=n;a.click();URL.revokeObjectURL(a.href)}
+function exportCSV(){
+  if(!tx.length)return toast('Export korar moto data nei',1);
+  const rows=[['Date','Time','Package (coin)','Sales Count','Dollar','Sell Rate','Cost','Sale Value','Profit','Note'],...tx.slice().sort((a,b)=>a.createdAt-b.createdAt).map(t=>{const c=calc(t);return[t.date,ft(t.createdAt),isPk(t)?t.coins:t.kind==='low'?'Under 300 coin':t.kind==='high'?'300+ coin':'',t.qty||'',t.dollars,+rateOf(t).toFixed(2),c.cost,c.sale,c.profit,t.note||'']})];
+  dl('\ufeff'+rows.map(r=>r.map(v=>/[",\n]/.test(v)?`"${String(v).replace(/"/g,'""')}"`:v).join(',')).join('\n'),`dollar-tracker-${today()}.csv`,'text/csv');
+}
+function backup(){dl(JSON.stringify({version:6,exportedAt:new Date().toISOString(),transactions:tx,customPackages:customPKG},null,2),`dollar-tracker-backup-${today()}.json`,'application/json');toast('Backup downloaded')}
+$('imp').addEventListener('change',e=>{
+  const f=e.target.files[0];if(!f)return;const r=new FileReader();
+  r.onload=()=>{try{
+    const p=JSON.parse(r.result),inc=Array.isArray(p)?p:p.transactions,ids=new Set(tx.map(t=>t.id));let n=0;
+    if(!Array.isArray(inc))throw 0;
+    if(!Array.isArray(p)&&Array.isArray(p.customPackages)){
+      customPKG=p.customPackages.filter(x=>x&&Number(x.c)>0&&Number(x.d)>0&&Number(x.p)>=0).map(x=>({...x,c:+x.c,d:+x.d,p:+x.p,custom:true}));
+      saveCustomPackages();
+    }
+    inc.forEach(t=>{if(t&&typeof t.dollars==='number'&&t.date){const id=t.id&&!ids.has(t.id)?t.id:uid();if(ids.has(id))return;const x={id,date:t.date,dollars:t.dollars,kind:t.kind==='low'||t.kind==='high'?t.kind:undefined,qty:Number(t.qty)>0?Number(t.qty):undefined,coins:Number(t.coins)>0?Number(t.coins):null,price:Number(t.price)>0?Number(t.price):undefined,note:t.note||'',createdAt:t.createdAt||Date.now()};tx.push(x);ids.add(id);queue({op:'upsert',t:x});n++}});
+    store();render();toast(`Imported ${n} new entr${n===1?'y':'ies'}`);
+  }catch{toast('Import failed — invalid file',1)}};
+  r.readAsText(f);e.target.value='';
+});
+function wipe(){
+  if(prompt('সব ডাটা (Firebase সহ) মুছতে DELETE লিখুন')?.trim().toUpperCase()!=='DELETE')return;
+  tx=[];selM=null;store();render();queue({op:'clear'});toast('All data deleted');
+}
+
+
+/* ====== PUBG PACKAGE TRACKER (isolated from the existing TikTok tracker) ====== */
+const PUBG_DEFAULTS=[
+  ['60 UC / WOW Coin',109,150],
+  ['325 UC / WOW Coin',549,800],
+  ['660 UC / WOW Coin',1099,1600],
+  ['1800 UC / WOW Coin',2749,4000],
+  ['3850 UC / WOW Coin',5499,6300],
+  ['First Purchase Pack',109,150],
+  ['Weekly Deal Pack',329,430],
+  ['Weekly Mythic Emblem',329,430],
+  ['Mythic Emblem',549,740],
+  ['A22 Elite Pass Lv1-50',659,880],
+  ['Elite Pass Lv1-100',1319,1550],
+  ['Elite Pass Plus Lv1-100',3299,3799],
+  ['Prime 1 Month',109,150],
+  ['Prime 3 Month',329,440],
+  ['Prime 6 Month',659,880],
+  ['Prime 12 Month',1319,1700],
+  ['Prime Plus 1 Month',1099,1400],
+  ['Prime Plus 3 Month',3299,3999]
+].map((x,i)=>({id:'pubg_default_'+i,name:x[0],cost:x[1],sale:x[2],custom:false}));
+const PUBG_PKG_COL=db.collection('pubg_packages');
+const PUBG_TX_COL=db.collection('pubg_transactions');
+const PUBG_PKG_LS='dtp_pubg_packages_v1',PUBG_TX_LS='dtp_pubg_transactions_v1';
+let pubgPackages=rd(PUBG_PKG_LS,PUBG_DEFAULTS).map(p=>({...p,cost:+p.cost,sale:+p.sale}));
+let pubgTransactions=rd(PUBG_TX_LS,[]);
+let pubgReady=false;
+const pubgStore=()=>{try{localStorage.setItem(PUBG_PKG_LS,JSON.stringify(pubgPackages));localStorage.setItem(PUBG_TX_LS,JSON.stringify(pubgTransactions))}catch{}};
+function togglePubg(){
+  const panel=$('pubg');panel.hidden=!panel.hidden;
+  if(!panel.hidden){drawPubgPackages();renderPubg();$('pubg').scrollIntoView({behavior:'smooth',block:'start'})}
+}
+function pubgCalc(t){const cost=Number(t.cost)*Number(t.qty),sale=Number(t.sale)*Number(t.qty);return{cost,sale,profit:sale-cost}}
+function pubgMoney(n){return '৳'+Number(n||0).toLocaleString('en-BD',{maximumFractionDigits:2})}
+function pubgSelected(){
+  const out=[];qa('#pubg-pks input[data-pid]').forEach(i=>{
+    const qty=Math.floor(Number(i.value)||0),p=pubgPackages.find(x=>x.id===i.dataset.pid);
+    if(qty>0&&p)out.push({...p,qty});
+  });return out;
+}
+function pubgPreview(){
+  const items=pubgSelected();let cost=0,sale=0,qty=0;
+  items.forEach(x=>{cost+=x.cost*x.qty;sale+=x.sale*x.qty;qty+=x.qty});
+  $('pubg-preview-cost').textContent=pubgMoney(cost);
+  $('pubg-preview-sale').textContent=pubgMoney(sale);
+  $('pubg-preview-profit').textContent=pubgMoney(sale-cost);
+  $('pubg-preview-qty').textContent=qty;
+  qa('#pubg-pks .pk').forEach(el=>el.classList.toggle('on',Number(el.querySelector('input').value)>0));
+}
+function drawPubgPackages(){
+  const groups=[
+    ['🪙 UC / WOW Coin',pubgPackages.filter(p=>/UC|WOW Coin/i.test(p.name))],
+    ['🎁 Other PUBG Packages',pubgPackages.filter(p=>!/UC|WOW Coin/i.test(p.name))]
+  ];
+  $('pubg-pks').innerHTML=groups.map(([title,items])=>items.length?`<h3 class="pkh">${title}</h3>${items.map(p=>`<div class="pk"><span><b>${esc(p.name)}</b><small>কেনা ${pubgMoney(p.cost)} · বিক্রি ${pubgMoney(p.sale)} · লাভ ${pubgMoney(p.sale-p.cost)}${p.custom?' · Custom':''}</small></span><input class="in" type="number" min="0" step="1" value="" placeholder="0" data-pid="${esc(p.id)}"></div>`).join('')}`:'').join('');
+  $('pubg-custom-list').innerHTML=pubgPackages.filter(p=>p.custom).map(p=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#fff"><span><b>${esc(p.name)}</b> · কেনা ${pubgMoney(p.cost)} · বিক্রি ${pubgMoney(p.sale)}</span><button class="ib d" type="button" onclick="removePubgPackage('${esc(p.id)}')">🗑</button></div>`).join('')||'<small style="color:var(--mut)">কোনো custom PUBG package নেই।</small>';
+  $('pubg-pks').oninput=pubgPreview;pubgPreview();
+}
+function renderPubg(){
+  const total=pubgTransactions.reduce((a,t)=>{const c=pubgCalc(t);a.cost+=c.cost;a.sale+=c.sale;a.profit+=c.profit;a.qty+=Number(t.qty);return a},{cost:0,sale:0,profit:0,qty:0});
+  $('pubg-cost').textContent=pubgMoney(total.cost);$('pubg-sale').textContent=pubgMoney(total.sale);
+  $('pubg-profit').textContent=pubgMoney(total.profit);$('pubg-count').textContent=total.qty;
+  const list=pubgTransactions.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.createdAt||0)-(a.createdAt||0));
+  $('pubg-history').innerHTML=list.map(t=>{const c=pubgCalc(t);return`<tr><td>${fd(t.date)}</td><td>${esc(t.name)}</td><td>${t.qty}</td><td class="c-cost">${pubgMoney(c.cost)}</td><td class="c-sale">${pubgMoney(c.sale)}</td><td class="c-profit">${pubgMoney(c.profit)}</td><td>${esc(t.note||'—')}</td><td><button class="ib d" type="button" onclick="deletePubgTxn('${esc(t.id)}')">🗑</button></td></tr>`}).join('');
+  $('pubg-empty').hidden=list.length>0;
+  pubgStore();
+}
+function addPubgTxn(t){
+  pubgTransactions.push(t);pubgStore();
+  PUBG_TX_COL.doc(t.id).set(t).catch(()=>toast('PUBG entry cloud sync হয়নি',1));
+}
+function deletePubgTxn(id){
+  if(!confirm('এই PUBG সেলটি মুছবেন?'))return;
+  pubgTransactions=pubgTransactions.filter(t=>t.id!==id);pubgStore();
+  PUBG_TX_COL.doc(id).delete().catch(()=>toast('PUBG entry Firebase থেকে মুছতে সমস্যা হয়েছে',1));
+  renderPubg();toast('PUBG sale deleted');
+}
+function removePubgPackage(id){
+  if(!confirm('এই custom PUBG package লিস্ট থেকে সরাবেন? পুরোনো সেল হিস্ট্রি থাকবে।'))return;
+  pubgPackages=pubgPackages.filter(p=>p.id!==id);pubgStore();
+  PUBG_PKG_COL.doc(id).delete().catch(()=>toast('PUBG package Firebase থেকে মুছতে সমস্যা হয়েছে',1));
+  drawPubgPackages();toast('PUBG package removed');
+}
+$('pubg-date').value=today();
+$('pubg-pks').addEventListener('input',pubgPreview);
+$('pubg-submit').addEventListener('click',()=>{
+  const items=pubgSelected();if(!items.length)return toast('অন্তত একটি PUBG package-এর সেল সংখ্যা দিন',1);
+  const date=$('pubg-date').value||today(),note=$('pubg-note').value.trim();
+  items.forEach((p,i)=>addPubgTxn({id:'pubg_'+Date.now().toString(36)+'_'+i+'_'+Math.random().toString(36).slice(2,7),date,name:p.name,cost:p.cost,sale:p.sale,qty:p.qty,note,createdAt:Date.now()+i}));
+  qa('#pubg-pks input').forEach(i=>i.value='');$('pubg-note').value='';$('pubg-date').value=today();pubgPreview();renderPubg();
+  toast(`${items.reduce((a,x)=>a+x.qty,0)} টি PUBG sale যোগ হয়েছে`);
+});
+$('pubg-c-add').addEventListener('click',()=>{
+  const name=$('pubg-c-name').value.trim(),cost=Number($('pubg-c-cost').value),sale=Number($('pubg-c-sale').value);
+  if(!name||!Number.isFinite(cost)||!Number.isFinite(sale)||cost<0||sale<0)return toast('প্যাকেজের নাম, কেনা ও বিক্রির দাম সঠিকভাবে দিন',1);
+  const p={id:'pubg_custom_'+Date.now().toString(36),name,cost,sale,custom:true};
+  pubgPackages.push(p);pubgStore();PUBG_PKG_COL.doc(p.id).set(p).catch(()=>toast('PUBG package cloud sync হয়নি',1));
+  $('pubg-c-name').value='';$('pubg-c-cost').value='';$('pubg-c-sale').value='';drawPubgPackages();toast('PUBG custom package যোগ হয়েছে');
+});
+function exportPubg(){
+  if(!pubgTransactions.length)return toast('Export করার মতো PUBG data নেই',1);
+  const rows=[['Date','Package','Quantity','Cost','Sale','Profit','Note'],...pubgTransactions.map(t=>{const c=pubgCalc(t);return[t.date,t.name,t.qty,c.cost,c.sale,c.profit,t.note||'']} )];
+  dl('\\ufeff'+rows.map(r=>r.map(v=>/[",\\n]/.test(String(v))?`"${String(v).replace(/"/g,'""')}"`:v).join(',')).join('\\n'),`pubg-profit-${today()}.csv`,'text/csv');
+}
+/* Firebase sync for PUBG is kept in its own collections. */
+PUBG_PKG_COL.onSnapshot(snap=>{
+  if(snap.empty){
+    if(!pubgReady){PUBG_DEFAULTS.forEach(p=>PUBG_PKG_COL.doc(p.id).set(p).catch(()=>{}));pubgReady=true}
+    return;
+  }
+  pubgReady=true;
+  const cloud=snap.docs.map(d=>({...d.data(),id:d.id,custom:!!d.data().custom}));
+  const cloudIds=new Set(cloud.map(p=>p.id));
+  const localCustom=pubgPackages.filter(p=>p.custom&&!cloudIds.has(p.id));
+  pubgPackages=[...cloud,...localCustom];
+  pubgStore();drawPubgPackages();
+},()=>toast('PUBG package sync unavailable — local data থাকবে',1));
+PUBG_TX_COL.onSnapshot(snap=>{
+  if(!snap.empty){
+    pubgTransactions=snap.docs.map(d=>({...d.data(),id:d.id}));
+    pubgStore();renderPubg();
+  }else if(!pubgTransactions.length)renderPubg();
+},()=>toast('PUBG transaction sync unavailable — local data থাকবে',1));
+drawPubgPackages();renderPubg();
+
+/* ---------- init ---------- */
+$('d').value=today();render();preview();
+</script>
+</body>
+</html>
